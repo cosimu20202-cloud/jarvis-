@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07111f">
+<title>JARVIS</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;min-height:100vh;padding:25px 18px;
+background:radial-gradient(ellipse at top,#153c58,#07111f 65%,#030811);
+color:#eaf7ff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+text-align:center
+}
+header{color:#59d9ff;letter-spacing:5px;font-weight:bold}
+h1{font-size:38px;letter-spacing:5px;margin-top:45px}
+.sub{color:#91a9bd;letter-spacing:3px;font-size:12px}
+.orb{
+width:165px;height:165px;margin:55px auto 40px;
+border-radius:50%;display:grid;place-items:center;
+background:radial-gradient(circle,#26769a,#0b2439 70%);
+border:2px solid #59d9ff;
+box-shadow:0 0 35px #36caff88,inset 0 0 30px #59d9ff55;
+font-size:55px;color:#c8f5ff
+}
+.panel{
+max-width:550px;margin:15px auto;padding:20px;
+background:#0d1b2b;border:1px solid #24445e;
+border-radius:18px;text-align:left
+}
+.label{color:#59d9ff;font-size:11px;letter-spacing:3px;margin-bottom:12px}
+#reply{line-height:1.6;min-height:55px}
+.controls{display:flex;gap:8px}
+input{
+flex:1;min-width:0;padding:14px;border-radius:12px;
+border:1px solid #24445e;background:#06111e;color:white;font-size:16px
+}
+button{
+padding:13px;border:0;border-radius:12px;
+background:#59d9ff;color:#06111e;font-weight:bold
+}
+.mic{width:100%;margin-top:12px;background:#12344b;color:#d9f7ff}
+footer{margin-top:30px;color:#58758b;font-size:11px}
+</style>
+</head>
+<body>
+<header>J / A R V I S</header>
+<h1>JARVIS</h1>
+<div class="sub">ASSISTENTE PERSONALE</div>
+<div class="orb" id="orb">✦</div>
+
+<section class="panel">
+<div class="label">RISPOSTA DI JARVIS</div>
+<div id="reply">Salve! Sono JARVIS. Come posso aiutarti?</div>
+</section>
+
+<section class="panel">
+<div class="label">COMANDO</div>
+<form class="controls" id="form">
+<input id="command" placeholder="Scrivi qui..." autocomplete="off">
+<button type="submit">INVIA</button>
+</form>
+<button class="mic" id="mic" type="button">🎙️ PARLA CON JARVIS</button>
+</section>
+
+<footer>JARVIS • SISTEMA PERSONALE</footer>
+
+<script>
+const reply=document.getElementById('reply');
+const input=document.getElementById('command');
+
+function speak(text){
+ if(!('speechSynthesis' in window))return;
+ speechSynthesis.cancel();
+ const voice=new SpeechSynthesisUtterance(text);
+ voice.lang='it-IT';
+ speechSynthesis.speak(voice);
+}
+
+function answer(text){
+ reply.textContent=text;
+ speak(text);
+}
+
+function command(raw){
+ const q=raw.toLowerCase().trim();
+ if(!q)return;
+
+ let result;
+
+ if(q.includes('ora')||q.includes('orario')){
+ result='Sono le '+new Intl.DateTimeFormat('it-IT',{hour:'2-digit',minute:'2-digit'}).format(new Date());
+ }
+ else if(q.includes('giorno')||q.includes('data')){
+ result='Oggi è '+new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+ }
+ else if(q.includes('ciao')||q.includes('buongiorno')){
+ result='Buongiorno! Sono JARVIS e sono pronto ad aiutarti.';
+ }
+ else if(q.includes('aiuto')){
+ result='Posso dirti l’ora, la data e rispondere ad alcuni comandi. Le integrazioni arriveranno più avanti.';
+ }
+ else if(q.includes('argo')||q.includes('scuola')){
+ result='Il collegamento ad Argo non è ancora attivo. Lo aggiungeremo in seguito.';
+ }
+ else if(q.includes('gmail')||q.includes('email')){
+ result='Gmail non è ancora collegato. Lo configureremo in modo sicuro.';
+ }
+ else{
+ result='Ho ricevuto il tuo comando: '+raw+'. Questa versione non ha ancora un’intelligenza artificiale online.';
+ }
+
+ answer(result);
+ input.value='';
+}
+
+document.getElementById('form').addEventListener('submit',e=>{
+ e.preventDefault();
+ command(input.value);
+});
+
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+if(SpeechRecognition){
+ const recognition=new SpeechRecognition();
+ recognition.lang='it-IT';
+ recognition.onresult=e=>{
+ const heard=e.results[0][0].transcript;
+ input.value=heard;
+ command(heard);
+ };
+ recognition.onerror=()=>answer('Non riesco ad ascoltare. Controlla i permessi del microfono.');
+ document.getElementById('mic').onclick=()=>{
+ try{recognition.start();}
+ catch(e){answer('Riprova tra qualche secondo.');}
+ };
+}else{
+ document.getElementById('mic').onclick=()=>{
+ answer('Il riconoscimento vocale non è supportato da questo browser. Puoi scrivere il comando.');
+ };
+}
+</script>
+</body>
+</html>
