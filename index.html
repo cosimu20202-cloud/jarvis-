@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -6,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#07111f">
 <title>JARVIS</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -31,7 +31,7 @@ background:#0d1b2b;border:1px solid #24445e;
 border-radius:18px;text-align:left
 }
 .label{color:#59d9ff;font-size:11px;letter-spacing:3px;margin-bottom:12px}
-#reply{line-height:1.6;min-height:55px}
+#reply{line-height:1.6;min-height:55px;white-space:pre-wrap}
 .controls{display:flex;gap:8px}
 input{
 flex:1;min-width:0;padding:14px;border-radius:12px;
@@ -41,10 +41,12 @@ button{
 padding:13px;border:0;border-radius:12px;
 background:#59d9ff;color:#06111e;font-weight:bold
 }
+button:disabled{opacity:.5}
 .mic{width:100%;margin-top:12px;background:#12344b;color:#d9f7ff}
 footer{margin-top:30px;color:#58758b;font-size:11px}
 </style>
 </head>
+
 <body>
 <header>J / A R V I S</header>
 <h1>JARVIS</h1>
@@ -53,23 +55,36 @@ footer{margin-top:30px;color:#58758b;font-size:11px}
 
 <section class="panel">
 <div class="label">RISPOSTA DI JARVIS</div>
-<div id="reply">Salve! Sono JARVIS. Come posso aiutarti?</div>
+<div id="reply" aria-live="polite">
+Salve! Sono JARVIS. Come posso aiutarti?
+</div>
 </section>
 
 <section class="panel">
 <div class="label">COMANDO</div>
+
 <form class="controls" id="form">
 <input id="command" placeholder="Scrivi qui..." autocomplete="off">
-<button type="submit">INVIA</button>
+<button id="send" type="submit">INVIA</button>
 </form>
-<button class="mic" id="mic" type="button">🎙️ PARLA CON JARVIS</button>
+
+<button class="mic" id="mic" type="button">
+🎙️ PARLA CON JARVIS
+</button>
 </section>
 
 <footer>JARVIS • SISTEMA PERSONALE</footer>
 
 <script>
-<script>
-const JARVIS_API = "https://nameless-heart-cb53.cosimu20202.workers.dev/chat";
+const JARVIS_API =
+"https://nameless-heart-cb53.cosimu20202.workers.dev/chat";
+
+const form = document.getElementById("form");
+const command = document.getElementById("command");
+const reply = document.getElementById("reply");
+const send = document.getElementById("send");
+const mic = document.getElementById("mic");
+const orb = document.getElementById("orb");
 
 async function inviaAMJarvis(messaggio) {
   const risposta = await fetch(JARVIS_API, {
@@ -85,10 +100,100 @@ async function inviaAMJarvis(messaggio) {
   });
 
   const dati = await risposta.json();
-  if (!risposta.ok) throw new Error(dati.error || "Errore");
+
+  if (!risposta.ok) {
+    throw new Error(dati.error || "Errore del server");
+  }
+
   return dati.reply;
 }
+
+function parla(testo) {
+  if (!("speechSynthesis" in window)) return;
+
+  window.speechSynthesis.cancel();
+
+  const voce = new SpeechSynthesisUtterance(testo);
+  voce.lang = "it-IT";
+  voce.rate = 1;
+  voce.pitch = 1;
+
+  window.speechSynthesis.speak(voce);
+}
+
+form.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  const messaggio = command.value.trim();
+  if (!messaggio) return;
+
+  send.disabled = true;
+  reply.textContent = "JARVIS sta pensando...";
+  orb.textContent = "◉";
+
+  try {
+    const risposta = await inviaAMJarvis(messaggio);
+
+    reply.textContent = risposta;
+    parla(risposta);
+
+    command.value = "";
+
+  } catch (errore) {
+    reply.textContent =
+      "Mi dispiace, non riesco a collegarmi. " +
+      errore.message;
+  } finally {
+    send.disabled = false;
+    orb.textContent = "✦";
+    command.focus();
+  }
+});
+
+// Riconoscimento vocale
+const Riconoscimento =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+if (Riconoscimento) {
+  const riconoscimento = new Riconoscimento();
+
+  riconoscimento.lang = "it-IT";
+  riconoscimento.continuous = false;
+  riconoscimento.interimResults = false;
+
+  mic.addEventListener("click", function() {
+    try {
+      riconoscimento.start();
+      mic.textContent = "🎙️ TI ASCOLTO...";
+    } catch (errore) {
+      reply.textContent = "Il microfono è già attivo.";
+    }
+  });
+
+  riconoscimento.onresult = function(event) {
+    command.value =
+      event.results[0][0].transcript;
+
+    form.requestSubmit();
+  };
+
+  riconoscimento.onerror = function() {
+    reply.textContent =
+      "Non riesco ad ascoltare. Controlla il permesso del microfono.";
+  };
+
+  riconoscimento.onend = function() {
+    mic.textContent = "🎙️ PARLA CON JARVIS";
+  };
+
+} else {
+  mic.addEventListener("click", function() {
+    reply.textContent =
+      "Il riconoscimento vocale non è disponibile in questo browser.";
+  });
+}
 </script>
-</script>
+
 </body>
 </html>
