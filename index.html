@@ -68,79 +68,27 @@ footer{margin-top:30px;color:#58758b;font-size:11px}
 <footer>JARVIS • SISTEMA PERSONALE</footer>
 
 <script>
-const reply=document.getElementById('reply');
-const input=document.getElementById('command');
+<script>
+const JARVIS_API = "https://nameless-heart-cb53.cosimu20202.workers.dev/chat";
 
-function speak(text){
- if(!('speechSynthesis' in window))return;
- speechSynthesis.cancel();
- const voice=new SpeechSynthesisUtterance(text);
- voice.lang='it-IT';
- speechSynthesis.speak(voice);
+async function inviaAMJarvis(messaggio) {
+  const risposta = await fetch(JARVIS_API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      messages: [
+        { role: "user", content: messaggio }
+      ]
+    })
+  });
+
+  const dati = await risposta.json();
+  if (!risposta.ok) throw new Error(dati.error || "Errore");
+  return dati.reply;
 }
-
-function answer(text){
- reply.textContent=text;
- speak(text);
-}
-
-function command(raw){
- const q=raw.toLowerCase().trim();
- if(!q)return;
-
- let result;
-
- if(q.includes('ora')||q.includes('orario')){
- result='Sono le '+new Intl.DateTimeFormat('it-IT',{hour:'2-digit',minute:'2-digit'}).format(new Date());
- }
- else if(q.includes('giorno')||q.includes('data')){
- result='Oggi è '+new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
- }
- else if(q.includes('ciao')||q.includes('buongiorno')){
- result='Buongiorno! Sono JARVIS e sono pronto ad aiutarti.';
- }
- else if(q.includes('aiuto')){
- result='Posso dirti l’ora, la data e rispondere ad alcuni comandi. Le integrazioni arriveranno più avanti.';
- }
- else if(q.includes('argo')||q.includes('scuola')){
- result='Il collegamento ad Argo non è ancora attivo. Lo aggiungeremo in seguito.';
- }
- else if(q.includes('gmail')||q.includes('email')){
- result='Gmail non è ancora collegato. Lo configureremo in modo sicuro.';
- }
- else{
- result='Ho ricevuto il tuo comando: '+raw+'. Questa versione non ha ancora un’intelligenza artificiale online.';
- }
-
- answer(result);
- input.value='';
-}
-
-document.getElementById('form').addEventListener('submit',e=>{
- e.preventDefault();
- command(input.value);
-});
-
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-
-if(SpeechRecognition){
- const recognition=new SpeechRecognition();
- recognition.lang='it-IT';
- recognition.onresult=e=>{
- const heard=e.results[0][0].transcript;
- input.value=heard;
- command(heard);
- };
- recognition.onerror=()=>answer('Non riesco ad ascoltare. Controlla i permessi del microfono.');
- document.getElementById('mic').onclick=()=>{
- try{recognition.start();}
- catch(e){answer('Riprova tra qualche secondo.');}
- };
-}else{
- document.getElementById('mic').onclick=()=>{
- answer('Il riconoscimento vocale non è supportato da questo browser. Puoi scrivere il comando.');
- };
-}
+</script>
 </script>
 </body>
 </html>
