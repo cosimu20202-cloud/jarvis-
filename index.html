@@ -155,5 +155,28 @@ $("question").onkeydown=e=>{
  unlock();ask(t,false);
 };
 </script>
+ <script>
+const chiedi=ask;
+ask=async function(m,v){
+ const x=m.match(/^(?:mostrami|fammi vedere)\s+(?:(?:una |la )?(?:foto|immagine) (?:di |del |della )?)?(.+?)[.?!]*$/i);
+ const vecchia=$("foto");if(vecchia)vecchia.remove();
+ if(!x)return chiedi(m,v);
+ $("you").textContent=m;
+ $("answer").textContent="Cerco la foto…";
+ try{
+  const r=await fetch("https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=pageimages&pithumbsize=600&gsrsearch="+encodeURIComponent(x[1]));
+  const p=Object.values((await r.json()).query.pages)[0];
+  const img=new Image();
+  img.id="foto";img.src=p.thumbnail.source;img.alt=p.title;
+  img.style.cssText="max-width:100%;max-height:35vh;align-self:center;border-radius:14px";
+  $("chat").appendChild(img);
+  $("answer").textContent=p.title;
+  speak("Ecco "+p.title);
+ }catch(e){
+  $("answer").textContent="Non ho trovato una foto.";
+  speak("Non ho trovato una foto.");
+ }
+};
+</script>
 </body>
 </html>
