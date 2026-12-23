@@ -158,7 +158,7 @@ $("question").onkeydown=e=>{
  <script>
 const chiedi=ask;
 ask=async function(m,v){
- const x=m.match(/^(?:mostrami|fammi vedere)\s+(?:(?:una |la )?(?:foto|immagine) (?:di |del |della )?)?(.+?)[.?!]*$/i);
+  const x=m.match(/(?:mostrami|mostra|fammi vedere)\s+(?:(?:una |la )?(?:foto|immagine) (?:di |del |della |dell['’]|dello |dei |delle |degli ))?(.+?)[.?!]*$/i);
  const vecchia=$("foto");if(vecchia)vecchia.remove();
  if(!x)return chiedi(m,v);
  $("you").textContent=m;
