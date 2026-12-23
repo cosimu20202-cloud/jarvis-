@@ -108,3 +108,27 @@ function listen(){
  rec.onend=()=>{
   rec=null;
   if(text)ask(text,true);
+  else{idle();if(failed)$("status").textContent="Microfono non disponibile: controlla i permessi"}
+ };
+ state("listen","Ti ascolto…");
+ try{rec.start()}catch(e){rec=null;idle()}
+}
+
+// iOS permette la voce solo dopo un tocco
+function unlock(){if(synth&&!synth.speaking)synth.speak(new SpeechSynthesisUtterance(""))}
+
+$("orb").onclick=()=>{
+ if(rec){rec.stop();return}
+ if($("orb").className==="talk"){synth.cancel();idle();return}
+ unlock();listen();
+};
+$("question").onkeydown=e=>{
+ if(e.key!=="Enter"||busy)return;
+ const t=e.target.value.trim();
+ e.target.value="";
+ if(rec){rec.onend=null;rec.abort();rec=null}
+ unlock();ask(t,false);
+};
+</script>
+</body>
+</html>
