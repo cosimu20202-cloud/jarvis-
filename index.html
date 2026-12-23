@@ -4,65 +4,132 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#020817">
 <title>JARVIS AI</title>
+
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#020817;color:#00d9ff;
- font-family:Arial,sans-serif;min-height:100vh;
- display:flex;align-items:center;justify-content:center;
+ margin:0;
+ min-height:100vh;
+ background:#020817;
+ color:#00d9ff;
+ font-family:Arial,sans-serif;
+ display:flex;
+ justify-content:center;
+ align-items:center;
 }
 .app{width:100%;max-width:1100px;padding:12px}
 .screen{
- position:relative;width:100%;overflow:hidden;
- border:1px solid #087caa;border-radius:16px;
+ width:100%;
+ overflow:hidden;
+ border:1px solid #087caa;
+ border-radius:16px;
  box-shadow:0 0 30px #007bff55;
 }
-.poster{display:block;width:100%;height:auto}
+.poster{
+ display:block;
+ width:100%;
+ height:auto;
+}
 .controls{
- background:#031326;padding:18px;
+ background:#031326;
+ padding:18px;
  border-top:1px solid #087caa;
 }
-.status{text-align:center;letter-spacing:3px;font-size:13px;margin-bottom:14px}
+.status{
+ text-align:center;
+ letter-spacing:3px;
+ font-size:13px;
+ margin-bottom:14px;
+}
 .messages{
- min-height:55px;max-height:180px;overflow:auto;
- color:#d5f8ff;font-size:15px;line-height:1.5;
+ min-height:55px;
+ max-height:180px;
+ overflow:auto;
+ color:#d5f8ff;
+ font-size:15px;
+ line-height:1.5;
  margin-bottom:12px;
+ white-space:pre-wrap;
 }
 .entry{display:flex;gap:8px}
 input{
- flex:1;min-width:0;background:#061d32;
- border:1px solid #087caa;border-radius:10px;
- color:white;padding:14px;font-size:16px;outline:none;
+ flex:1;
+ min-width:0;
+ background:#061d32;
+ border:1px solid #087caa;
+ border-radius:10px;
+ color:white;
+ padding:14px;
+ font-size:16px;
+ outline:none;
 }
 button{
- background:#063b60;color:#00eaff;
- border:1px solid #00aaff;border-radius:10px;
- padding:12px 16px;font-size:15px;
+ background:#063b60;
+ color:#00eaff;
+ border:1px solid #00aaff;
+ border-radius:10px;
+ padding:12px 16px;
+ font-size:15px;
+ cursor:pointer;
 }
 button:active{background:#087caa}
-.actions{display:flex;justify-content:center;gap:12px;margin-top:12px}
-.credit{text-align:center;color:#558ca7;font-size:11px;margin-top:14px}
+.actions{
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:12px;
+ margin-top:12px;
+}
+.credit{
+ text-align:center;
+ color:#558ca7;
+ font-size:11px;
+ margin-top:14px;
+}
 </style>
 </head>
+
 <body>
 <div class="app">
  <div class="screen">
-  <img class="poster" src="jarvis.png" alt="JARVIS">
+
+  <img
+   class="poster"
+   src="BB47BE8F-5F8D-42CD-9CB2-AFE01DB8C946.png"
+   alt="JARVIS"
+  >
+
   <div class="controls">
-   <div class="status" id="status">J.A.R.V.I.S. ONLINE</div>
+
+   <div class="status" id="status">
+    J.A.R.V.I.S. ONLINE
+   </div>
+
    <div class="messages" id="messages">
     Sistema pronto. Ciao, sono JARVIS. Come posso aiutarti?
    </div>
+
    <div class="entry">
-    <input id="question" type="text" placeholder="Scrivi un messaggio a JARVIS...">
+    <input
+     id="question"
+     type="text"
+     placeholder="Scrivi un messaggio a JARVIS..."
+    >
     <button onclick="sendMessage()">INVIA</button>
    </div>
+
    <div class="actions">
     <button onclick="startListening()">🎙 MICROFONO</button>
     <button onclick="speakLast()">🔊 VOCE</button>
    </div>
-   <div class="credit">Creato e sviluppato da Cosimo Paolo Bonacchi · Founder & Creator</div>
+
+   <div class="credit">
+    Creato e sviluppato da Cosimo Paolo Bonacchi
+    · Founder & Creator
+   </div>
+
   </div>
  </div>
 </div>
@@ -71,76 +138,128 @@ button:active{background:#087caa}
 const messages=document.getElementById("messages");
 const statusText=document.getElementById("status");
 const input=document.getElementById("question");
+
 let lastAnswer="Ciao, sono JARVIS. Come posso aiutarti?";
 
 function show(text){
- messages.innerHTML="";
- const p=document.createElement("div");
- p.textContent=text;
- messages.appendChild(p);
+ messages.textContent=text;
 }
 
 function speak(text){
  if(!("speechSynthesis" in window))return;
+
  speechSynthesis.cancel();
+
  const voice=new SpeechSynthesisUtterance(text);
  voice.lang="it-IT";
  voice.rate=0.92;
  voice.pitch=0.9;
+
  const voices=speechSynthesis.getVoices();
- const italian=voices.find(v=>v.lang.toLowerCase().startsWith("it"));
+ const italian=voices.find(v=>
+  v.lang.toLowerCase().startsWith("it")
+ );
+
  if(italian)voice.voice=italian;
+
  speechSynthesis.speak(voice);
 }
 
 async function sendMessage(){
+
  const question=input.value.trim();
  if(!question)return;
- show("TU: "+question+"\n\nJARVIS: Sto elaborando...");
+
  input.value="";
+
+ show("TU: "+question+"\n\nJARVIS: Sto elaborando...");
  statusText.textContent="JARVIS IN ELABORAZIONE";
 
  try{
+
   const response=await fetch("/api/chat",{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message:question})
+   headers:{
+    "Content-Type":"application/json"
+   },
+   body:JSON.stringify({
+    message:question
+   })
   });
-  if(!response.ok)throw new Error("Server AI non collegato");
+
+  if(!response.ok){
+   throw new Error("Server AI non collegato");
+  }
+
   const data=await response.json();
-  lastAnswer=data.reply||data.response||"Non ho ricevuto una risposta.";
+
+  lastAnswer=
+   data.reply ||
+   data.response ||
+   "Non ho ricevuto una risposta.";
+
   show("TU: "+question+"\n\nJARVIS: "+lastAnswer);
+
   speak(lastAnswer);
+
  }catch(error){
-  lastAnswer="La mia interfaccia è attiva, ma il collegamento al cervello AI non è ancora configurato.";
+
+  lastAnswer=
+   "Il collegamento al cervello AI non è ancora configurato. La mia interfaccia è attiva.";
+
   show("TU: "+question+"\n\nJARVIS: "+lastAnswer);
+
   speak(lastAnswer);
  }
+
  statusText.textContent="J.A.R.V.I.S. ONLINE";
 }
 
 function startListening(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+ const SpeechRecognition=
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
  if(!SpeechRecognition){
   show("Il riconoscimento vocale non è supportato da questo browser.");
   return;
  }
+
  const recognition=new SpeechRecognition();
+
  recognition.lang="it-IT";
- recognition.onstart=()=>statusText.textContent="TI STO ASCOLTANDO...";
+
+ recognition.onstart=()=>{
+  statusText.textContent="TI STO ASCOLTANDO...";
+ };
+
  recognition.onresult=(event)=>{
   input.value=event.results[0][0].transcript;
   sendMessage();
  };
- recognition.onerror=()=>statusText.textContent="J.A.R.V.I.S. ONLINE";
- recognition.onend=()=>statusText.textContent="J.A.R.V.I.S. ONLINE";
+
+ recognition.onerror=()=>{
+  statusText.textContent="J.A.R.V.I.S. ONLINE";
+ };
+
+ recognition.onend=()=>{
+  statusText.textContent="J.A.R.V.I.S. ONLINE";
+ };
+
  recognition.start();
 }
 
-function speakLast(){speak(lastAnswer)}
-input.addEventListener("keydown",e=>{
- if(e.key==="Enter")sendMessage();
+function speakLast(){
+ speak(lastAnswer);
+}
+
+input.addEventListener("keydown",event=>{
+ if(event.key==="Enter"){
+  sendMessage();
+ }
 });
 </script>
+
 </body>
 </html>
