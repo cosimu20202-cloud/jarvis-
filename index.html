@@ -4,80 +4,80 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="JARVIS">
 <title>JARVIS</title>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:#000;color:#eef8ff;font-family:-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom))}
+body{background:#000;color:#eef8ff;font-family:-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px}
 #chat{flex:1;width:100%;max-width:600px;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px}
 #you{margin:0;color:#7d93a6;font-size:18px}
 #answer{margin:0;font-size:26px;line-height:1.35}
 #orb{flex:none;width:min(100%,600px,70vh);aspect-ratio:16/9;margin:14px 0;border:0;border-radius:18px;cursor:pointer;background:url(7D7786F6-0BFC-4E03-8C5C-73DAF2A2F270.png) center/cover;box-shadow:0 0 30px #008cff66}
-#orb.listen{animation:pulse .9s ease-in-out infinite}
-#orb.think{animation:pulse .5s ease-in-out infinite}
-#orb.talk{animation:pulse .7s ease-in-out infinite}
+#orb.listen,#orb.think,#orb.talk{animation:pulse .8s ease-in-out infinite}
 @keyframes pulse{50%{scale:1.03;filter:brightness(1.35);box-shadow:0 0 60px #00aaffcc}}
-@media(prefers-reduced-motion:reduce){#orb{animation:none!important}}
-#voice{margin-bottom:10px;max-width:100%;padding:8px;border-radius:10px;background:#0b1118;color:#fff;border:1px solid #234;font-size:16px}
 #status{margin:0 0 12px;color:#7d93a6;font-size:14px}
 #question{width:100%;max-width:600px;padding:13px 18px;border:1px solid #234;border-radius:30px;background:#0b1118;color:#fff;font-size:16px}
 footer{margin-top:10px;font-size:11px;color:#56697a}
 </style>
 </head>
 <body>
-<div id="chat" aria-live="polite">
+<div id="chat">
 <p id="you"></p>
 <p id="answer">Salve. Sono JARVIS. Come posso assisterti?</p>
 </div>
 <button id="orb" aria-label="Parla con JARVIS"></button>
 <p id="status">Tocca il cervello e parla</p>
-<select id="voice" aria-label="Scegli la voce"></select>
-<input id="question" placeholder="Oppure scrivi qui" aria-label="Scrivi a JARVIS" enterkeyhint="send">
+<input id="question" placeholder="Oppure scrivi qui" enterkeyhint="send">
 <footer>Creato e sviluppato da Cosimo Paolo Bonacchi, Founder &amp; Creator</footer>
 <script>
 const AI_URL="https://nameless-heart-cb53.cosimu20202.workers.dev/";
+const SILENZIO="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const synth=window.speechSynthesis;
-let rec=null,busy=false;
+const player=new Audio();
+let rec=null,busy=false,turno=0;
 
 function state(cls,text){$("orb").className=cls;$("status").textContent=text}
 function idle(){state("","Tocca il cervello e parla")}
 
-function italian(){return synth?synth.getVoices().filter(v=>v.lang.startsWith("it")):[]}
-function loadVoices(){
- const list=italian();
- if(!list.length)return;
- $("voice").replaceChildren(...list.map(v=>new Option("Voce: "+v.name,v.voiceURI)));
- let saved;try{saved=localStorage.getItem("voce")}catch(e){}
- if(list.some(v=>v.voiceURI===saved))$("voice").value=saved;
+function stop(){
+ turno++;
+ player.onended=null;
+ player.pause();
+ if(synth)synth.cancel();
 }
-if(synth){synth.onvoiceschanged=loadVoices;loadVoices()}
-$("voice").onchange=()=>{
- try{localStorage.setItem("voce",$("voice").value)}catch(e){}
- if(rec){rec.onend=null;rec.abort();rec=null}
- speak("Ciao, sono JARVIS. Questa è la mia voce.");
-};
 
-function speak(text,then){
- if(!synth){idle();return}
- synth.cancel();
- const u=new SpeechSynthesisUtterance(text);
- u.lang="it-IT";
- u.pitch=0.6; u.rate=0.95;
- const v=italian().find(v=>v.voiceURI===$("voice").value);
- if(v)u.voice=v;
- u.onend=()=>{idle();if(then)then()};
- u.onerror=idle;
+async function speak(text,then){
+ stop();
+ const mio=turno;
+ const fine=()=>{if(mio!==turno)return;idle();if(then)then()};
  state("talk","Tocca per interrompere");
- synth.speak(u);
+ try{
+  const r=await fetch(AI_URL+"voce",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+  if(!r.ok||!(r.headers.get("Content-Type")||"").startsWith("audio"))throw new Error("voce "+r.status);
+  const blob=await r.blob();
+  if(mio!==turno)return;
+  player.src=URL.createObjectURL(blob);
+  player.onended=fine;
+  await player.play();
+ }catch(e){
+  if(mio!==turno)return;
+  console.error(e);
+  if(!synth){idle();return}
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang="it-IT";
+  u.onend=fine;
+  synth.speak(u);
+  state("talk","Voce dell'iPad ("+e.message+")");
+ }
 }
 
 async function ask(message,byVoice){
  if(busy||!message)return;
  busy=true;
+ stop();
  $("you").textContent=message;
  $("answer").textContent="";
  state("think","Sto pensando…");
@@ -115,12 +115,16 @@ function listen(){
  try{rec.start()}catch(e){rec=null;idle()}
 }
 
-// iOS permette la voce solo dopo un tocco
-function unlock(){if(synth&&!synth.speaking)synth.speak(new SpeechSynthesisUtterance(""))}
+// iPad permette l'audio solo dopo un tocco
+function unlock(){
+ stop();
+ player.src=SILENZIO;
+ player.play().catch(()=>{});
+}
 
 $("orb").onclick=()=>{
  if(rec){rec.stop();return}
- if($("orb").className==="talk"){synth.cancel();idle();return}
+ if($("orb").className==="talk"){stop();idle();return}
  unlock();listen();
 };
 $("question").onkeydown=e=>{
