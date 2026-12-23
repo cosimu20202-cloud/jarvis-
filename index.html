@@ -1,199 +1,146 @@
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#07111f">
-<title>JARVIS</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS AI</title>
 <style>
 *{box-sizing:border-box}
 body{
-margin:0;min-height:100vh;padding:25px 18px;
-background:radial-gradient(ellipse at top,#153c58,#07111f 65%,#030811);
-color:#eaf7ff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;
-text-align:center
+ margin:0;background:#020817;color:#00d9ff;
+ font-family:Arial,sans-serif;min-height:100vh;
+ display:flex;align-items:center;justify-content:center;
 }
-header{color:#59d9ff;letter-spacing:5px;font-weight:bold}
-h1{font-size:38px;letter-spacing:5px;margin-top:45px}
-.sub{color:#91a9bd;letter-spacing:3px;font-size:12px}
-.orb{
-width:165px;height:165px;margin:55px auto 40px;
-border-radius:50%;display:grid;place-items:center;
-background:radial-gradient(circle,#26769a,#0b2439 70%);
-border:2px solid #59d9ff;
-box-shadow:0 0 35px #36caff88,inset 0 0 30px #59d9ff55;
-font-size:55px;color:#c8f5ff
+.app{width:100%;max-width:1100px;padding:12px}
+.screen{
+ position:relative;width:100%;overflow:hidden;
+ border:1px solid #087caa;border-radius:16px;
+ box-shadow:0 0 30px #007bff55;
 }
-.panel{
-max-width:550px;margin:15px auto;padding:20px;
-background:#0d1b2b;border:1px solid #24445e;
-border-radius:18px;text-align:left
+.poster{display:block;width:100%;height:auto}
+.controls{
+ background:#031326;padding:18px;
+ border-top:1px solid #087caa;
 }
-.label{color:#59d9ff;font-size:11px;letter-spacing:3px;margin-bottom:12px}
-#reply{line-height:1.6;min-height:55px;white-space:pre-wrap}
-.controls{display:flex;gap:8px}
+.status{text-align:center;letter-spacing:3px;font-size:13px;margin-bottom:14px}
+.messages{
+ min-height:55px;max-height:180px;overflow:auto;
+ color:#d5f8ff;font-size:15px;line-height:1.5;
+ margin-bottom:12px;
+}
+.entry{display:flex;gap:8px}
 input{
-flex:1;min-width:0;padding:14px;border-radius:12px;
-border:1px solid #24445e;background:#06111e;color:white;font-size:16px
+ flex:1;min-width:0;background:#061d32;
+ border:1px solid #087caa;border-radius:10px;
+ color:white;padding:14px;font-size:16px;outline:none;
 }
 button{
-padding:13px;border:0;border-radius:12px;
-background:#59d9ff;color:#06111e;font-weight:bold
+ background:#063b60;color:#00eaff;
+ border:1px solid #00aaff;border-radius:10px;
+ padding:12px 16px;font-size:15px;
 }
-button:disabled{opacity:.5}
-.mic{width:100%;margin-top:12px;background:#12344b;color:#d9f7ff}
-footer{margin-top:30px;color:#58758b;font-size:11px}
+button:active{background:#087caa}
+.actions{display:flex;justify-content:center;gap:12px;margin-top:12px}
+.credit{text-align:center;color:#558ca7;font-size:11px;margin-top:14px}
 </style>
 </head>
-
 <body>
-<header>J / A R V I S</header>
-<h1>JARVIS</h1>
-<div class="sub">ASSISTENTE PERSONALE</div>
-<div class="orb" id="orb">✦</div>
-
-<section class="panel">
-<div class="label">RISPOSTA DI JARVIS</div>
-<div id="reply" aria-live="polite">
-Salve! Sono JARVIS. Come posso aiutarti?
+<div class="app">
+ <div class="screen">
+  <img class="poster" src="jarvis.png" alt="JARVIS">
+  <div class="controls">
+   <div class="status" id="status">J.A.R.V.I.S. ONLINE</div>
+   <div class="messages" id="messages">
+    Sistema pronto. Ciao, sono JARVIS. Come posso aiutarti?
+   </div>
+   <div class="entry">
+    <input id="question" type="text" placeholder="Scrivi un messaggio a JARVIS...">
+    <button onclick="sendMessage()">INVIA</button>
+   </div>
+   <div class="actions">
+    <button onclick="startListening()">🎙 MICROFONO</button>
+    <button onclick="speakLast()">🔊 VOCE</button>
+   </div>
+   <div class="credit">Creato e sviluppato da Cosimo Paolo Bonacchi · Founder & Creator</div>
+  </div>
+ </div>
 </div>
-</section>
-
-<section class="panel">
-<div class="label">COMANDO</div>
-
-<form class="controls" id="form">
-<input id="command" placeholder="Scrivi qui..." autocomplete="off">
-<button id="send" type="submit">INVIA</button>
-</form>
-
-<button class="mic" id="mic" type="button">
-🎙️ PARLA CON JARVIS
-</button>
-</section>
-
-<footer>JARVIS • SISTEMA PERSONALE</footer>
 
 <script>
-const JARVIS_API =
-"https://nameless-heart-cb53.cosimu20202.workers.dev/chat";
+const messages=document.getElementById("messages");
+const statusText=document.getElementById("status");
+const input=document.getElementById("question");
+let lastAnswer="Ciao, sono JARVIS. Come posso aiutarti?";
 
-const form = document.getElementById("form");
-const command = document.getElementById("command");
-const reply = document.getElementById("reply");
-const send = document.getElementById("send");
-const mic = document.getElementById("mic");
-const orb = document.getElementById("orb");
+function show(text){
+ messages.innerHTML="";
+ const p=document.createElement("div");
+ p.textContent=text;
+ messages.appendChild(p);
+}
 
-async function inviaAMJarvis(messaggio) {
-  const risposta = await fetch(JARVIS_API, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      messages: [
-        { role: "user", content: messaggio }
-      ]
-    })
+function speak(text){
+ if(!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const voice=new SpeechSynthesisUtterance(text);
+ voice.lang="it-IT";
+ voice.rate=0.92;
+ voice.pitch=0.9;
+ const voices=speechSynthesis.getVoices();
+ const italian=voices.find(v=>v.lang.toLowerCase().startsWith("it"));
+ if(italian)voice.voice=italian;
+ speechSynthesis.speak(voice);
+}
+
+async function sendMessage(){
+ const question=input.value.trim();
+ if(!question)return;
+ show("TU: "+question+"\n\nJARVIS: Sto elaborando...");
+ input.value="";
+ statusText.textContent="JARVIS IN ELABORAZIONE";
+
+ try{
+  const response=await fetch("/api/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:question})
   });
-
-  const dati = await risposta.json();
-
-  if (!risposta.ok) {
-    throw new Error(dati.error || "Errore del server");
-  }
-
-  return dati.reply;
+  if(!response.ok)throw new Error("Server AI non collegato");
+  const data=await response.json();
+  lastAnswer=data.reply||data.response||"Non ho ricevuto una risposta.";
+  show("TU: "+question+"\n\nJARVIS: "+lastAnswer);
+  speak(lastAnswer);
+ }catch(error){
+  lastAnswer="La mia interfaccia è attiva, ma il collegamento al cervello AI non è ancora configurato.";
+  show("TU: "+question+"\n\nJARVIS: "+lastAnswer);
+  speak(lastAnswer);
+ }
+ statusText.textContent="J.A.R.V.I.S. ONLINE";
 }
 
-function parla(testo) {
-  if (!("speechSynthesis" in window)) return;
-
-  window.speechSynthesis.cancel();
-
-  const voce = new SpeechSynthesisUtterance(testo);
-  voce.lang = "it-IT";
-  voce.rate = 1;
-  voce.pitch = 1;
-
-  window.speechSynthesis.speak(voce);
+function startListening(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  show("Il riconoscimento vocale non è supportato da questo browser.");
+  return;
+ }
+ const recognition=new SpeechRecognition();
+ recognition.lang="it-IT";
+ recognition.onstart=()=>statusText.textContent="TI STO ASCOLTANDO...";
+ recognition.onresult=(event)=>{
+  input.value=event.results[0][0].transcript;
+  sendMessage();
+ };
+ recognition.onerror=()=>statusText.textContent="J.A.R.V.I.S. ONLINE";
+ recognition.onend=()=>statusText.textContent="J.A.R.V.I.S. ONLINE";
+ recognition.start();
 }
 
-form.addEventListener("submit", async function(event) {
-  event.preventDefault();
-
-  const messaggio = command.value.trim();
-  if (!messaggio) return;
-
-  send.disabled = true;
-  reply.textContent = "JARVIS sta pensando...";
-  orb.textContent = "◉";
-
-  try {
-    const risposta = await inviaAMJarvis(messaggio);
-
-    reply.textContent = risposta;
-    parla(risposta);
-
-    command.value = "";
-
-  } catch (errore) {
-    reply.textContent =
-      "Mi dispiace, non riesco a collegarmi. " +
-      errore.message;
-  } finally {
-    send.disabled = false;
-    orb.textContent = "✦";
-    command.focus();
-  }
+function speakLast(){speak(lastAnswer)}
+input.addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendMessage();
 });
-
-// Riconoscimento vocale
-const Riconoscimento =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
-
-if (Riconoscimento) {
-  const riconoscimento = new Riconoscimento();
-
-  riconoscimento.lang = "it-IT";
-  riconoscimento.continuous = false;
-  riconoscimento.interimResults = false;
-
-  mic.addEventListener("click", function() {
-    try {
-      riconoscimento.start();
-      mic.textContent = "🎙️ TI ASCOLTO...";
-    } catch (errore) {
-      reply.textContent = "Il microfono è già attivo.";
-    }
-  });
-
-  riconoscimento.onresult = function(event) {
-    command.value =
-      event.results[0][0].transcript;
-
-    form.requestSubmit();
-  };
-
-  riconoscimento.onerror = function() {
-    reply.textContent =
-      "Non riesco ad ascoltare. Controlla il permesso del microfono.";
-  };
-
-  riconoscimento.onend = function() {
-    mic.textContent = "🎙️ PARLA CON JARVIS";
-  };
-
-} else {
-  mic.addEventListener("click", function() {
-    reply.textContent =
-      "Il riconoscimento vocale non è disponibile in questo browser.";
-  });
-}
 </script>
-
 </body>
 </html>
