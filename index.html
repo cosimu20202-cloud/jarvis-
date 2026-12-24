@@ -178,5 +178,15 @@ ask=async function(m,v){
  }
 };
 </script>
+ <script>
+const primaMappe=ask;
+ask=async function(m,v){
+ const x=m.match(/(?:portami|come arrivo|indicazioni(?: stradali)?)\s+(?:all['’]|(?:a|ad|al|allo|alla|ai|agli|alle|in|per)\s+)?(.+?)[.?!]*$/i);
+ if(!x)return primaMappe(m,v);
+ $("you").textContent=m;
+ $("answer").textContent="Apro le mappe per "+x[1];
+ location.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(x[1]);
+};
+</script>
 </body>
 </html>
