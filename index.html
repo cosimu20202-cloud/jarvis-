@@ -13,7 +13,7 @@ body{background:#000;color:#eef8ff;font-family:-apple-system,system-ui,sans-seri
 #chat{flex:1;width:100%;max-width:600px;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px}
 #you{margin:0;color:#7d93a6;font-size:18px}
 #answer{margin:0;font-size:26px;line-height:1.35}
-#orb{flex:none;width:min(100%,600px,70vh);aspect-ratio:16/9;margin:14px 0;border:0;border-radius:18px;cursor:pointer;background:url(7D7786F6-0BFC-4E03-8C5C-73DAF2A2F270.png) center/cover;box-shadow:0 0 30px #008cff66}
+#orb{flex:none;width:min(100%,600px,70vh);aspect-ratio:16/9;margin:14px 0;border:0;border-radius:18px;cursor:pointer;background:url(cervello.jpg) center/cover;box-shadow:0 0 30px #008cff66}
 #orb.listen,#orb.think,#orb.talk{animation:pulse .8s ease-in-out infinite}
 @keyframes pulse{50%{scale:1.03;filter:brightness(1.35);box-shadow:0 0 60px #00aaffcc}}
 #status{margin:0 0 12px;color:#7d93a6;font-size:14px}
@@ -28,27 +28,9 @@ footer{margin-top:10px;font-size:11px;color:#56697a}
 </div>
 <button id="orb" aria-label="Parla con JARVIS"></button>
 <p id="status">Tocca il cervello e parla</p>
+<p id="timer" style="margin:0 0 10px;font-size:22px;color:#21d4fd"></p>
 <input id="question" placeholder="Oppure scrivi qui" enterkeyhint="send">
-<button onclick="fermata()" style="margin-top:12px;padding:10px 18px;border:0;border-radius:20px;background:#0b1118;color:#21d4fd;font-size:16px">📍 Fermata più vicina</button>
-<script>
-function fermata(){
- unlock();
- const dici=t=>{$("answer").textContent=t;speak(t)};
- $("answer").textContent="Cerco la fermata…";
- navigator.geolocation.getCurrentPosition(async p=>{
-  const {latitude:a,longitude:o}=p.coords;
-  try{
-   const q=`[out:json];node[highway=bus_stop](around:800,${a},${o});out;`;
-   const r=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q));
-   const d=await r.json();
-   const metri=n=>Math.hypot(n.lat-a,(n.lon-o)*Math.cos(a*Math.PI/180))*111320;
-   const n=d.elements.sort((x,y)=>metri(x)-metri(y))[0];
-   if(!n)return dici("Non trovo fermate entro 800 metri.");
-   dici(`La fermata più vicina è ${n.tags.name||"senza nome"}, a circa ${Math.round(metri(n))} metri in linea d'aria.`);
-  }catch(e){dici("Non riesco a cercare le fermate, riprova tra poco.")}
- },()=>dici("Non posso leggere la tua posizione. Consenti l'accesso alla posizione."),{enableHighAccuracy:true,timeout:15000});
-}
-</script>
+<button onclick="unlock();$('you').textContent='';fermata()" style="margin-top:12px;padding:10px 18px;border:0;border-radius:20px;background:#0b1118;color:#21d4fd;font-size:16px">📍 Fermata più vicina</button>
 <footer>Creato e sviluppato da Cosimo Paolo Bonacchi, Founder &amp; Creator</footer>
 <script>
 const AI_URL="https://nameless-heart-cb53.cosimu20202.workers.dev/";
@@ -58,6 +40,8 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const synth=window.speechSynthesis;
 const player=new Audio();
 let rec=null,busy=false,turno=0;
+const storia=[];
+let suoni=null;
 
 function state(cls,text){$("orb").className=cls;$("status").textContent=text}
 function idle(){state("","Tocca il cervello e parla")}
@@ -79,6 +63,7 @@ async function speak(text,then){
   if(!r.ok||!(r.headers.get("Content-Type")||"").startsWith("audio"))throw new Error("voce "+r.status);
   const blob=await r.blob();
   if(mio!==turno)return;
+  if(player.src.startsWith("blob:"))URL.revokeObjectURL(player.src);
   player.src=URL.createObjectURL(blob);
   player.onended=fine;
   await player.play();
@@ -103,7 +88,7 @@ async function ask(message,byVoice){
  state("think","Sto pensando…");
  let result,ok=true;
  try{
-  const r=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:message}]})});
+  const r=await fetch(AI_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[...storia,{role:"user",content:message}]})});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const d=await r.json();
   result=d.answer||d.response||d.message||d.reply;
@@ -113,6 +98,7 @@ async function ask(message,byVoice){
   result="Non riesco a collegarmi al server. Riprova tra poco.";
  }
  busy=false;
+ if(ok){storia.push({role:"user",content:message},{role:"assistant",content:result});storia.splice(0,storia.length-10)}
  $("answer").textContent=result;
  speak(result,byVoice&&ok?listen:null);
 }
@@ -138,6 +124,8 @@ function listen(){
 // iPad permette l'audio solo dopo un tocco
 function unlock(){
  stop();
+ suoni=suoni||new (window.AudioContext||window.webkitAudioContext)();
+ suoni.resume();
  player.src=SILENZIO;
  player.play().catch(()=>{});
 }
@@ -155,37 +143,107 @@ $("question").onkeydown=e=>{
  unlock();ask(t,false);
 };
 </script>
- <script>
-const chiedi=ask;
-ask=async function(m,v){
-  const x=m.match(/(?:mostrami|mostra|fammi vedere)\s+(?:(?:una |la )?(?:foto|immagine) (?:di |del |della |dell['’]|dello |dei |delle |degli ))?(.+?)[.?!]*$/i);
- const vecchia=$("foto");if(vecchia)vecchia.remove();
- if(!x)return chiedi(m,v);
- $("you").textContent=m;
+<script>
+function dici(t,then){$("answer").textContent=t;speak(t,then)}
+
+let fineTimer=0,tic=null;
+function secondi(m){
+ let tot=0,x;
+ const re=/(\d+|un['’]|una?|uno|due|tre|cinque|dieci)\s*(second[oi]|minut[oi]|or[ae])(\s+e\s+mezz[oa])?/gi;
+ while(x=re.exec(m)){
+  const n=Number(x[1])||{due:2,tre:3,cinque:5,dieci:10}[x[1].toLowerCase()]||1;
+  const u=/^s/i.test(x[2])?1:/^m/i.test(x[2])?60:3600;
+  tot+=(n+(x[3]?.5:0))*u;
+ }
+ if(/mezz['’ ]?ora/i.test(m))tot+=1800;
+ return tot;
+}
+function suona(){
+ if(!suoni)return;
+ for(let i=0;i<6;i++){
+  const o=suoni.createOscillator(),t=suoni.currentTime+i*.4;
+  o.frequency.value=880;o.connect(suoni.destination);o.start(t);o.stop(t+.2);
+ }
+}
+function spegni(){clearInterval(tic);tic=null;$("timer").textContent=""}
+function avvia(sec){
+ spegni();
+ fineTimer=Date.now()+sec*1000;
+ const aggiorna=()=>{
+  const r=Math.max(0,Math.ceil((fineTimer-Date.now())/1000));
+  $("timer").textContent="⏱ "+Math.floor(r/60)+":"+String(r%60).padStart(2,"0");
+  if(r)return;
+  spegni();
+  if(rec){rec.onend=null;rec.abort();rec=null}
+  suona();
+  setTimeout(()=>dici("Il timer è scaduto."),2500);
+ };
+ tic=setInterval(aggiorna,500);aggiorna();
+}
+
+function fermata(dopo){
+ $("answer").textContent="Cerco la fermata…";
+ navigator.geolocation.getCurrentPosition(async p=>{
+  const {latitude:a,longitude:o}=p.coords;
+  const overpass=async q=>{
+   const r=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent("[out:json][timeout:15];"+q));
+   if(!r.ok)throw new Error(r.status);
+   return (await r.json()).elements;
+  };
+  const metri=n=>Math.hypot(n.lat-a,(n.lon-o)*Math.cos(a*Math.PI/180))*111320;
+  try{
+   const n=(await overpass(`node[highway=bus_stop](around:800,${a},${o});out;`)).sort((x,y)=>metri(x)-metri(y))[0];
+   if(!n)return dici("Non trovo fermate entro 800 metri.",dopo);
+   let linee="";
+   try{
+    const l=[...new Set((await overpass(`node(${n.id});rel(bn)[route=bus];out tags;`)).map(r=>r.tags.ref).filter(Boolean))];
+    if(l.length)linee=` Linee segnate sulla mappa: ${l.join(", ")}.`;
+   }catch(e){console.error(e)}
+   dici(`La fermata più vicina è ${n.tags?.name||"senza nome"}, a circa ${Math.round(metri(n))} metri in linea d'aria.${linee}`,dopo);
+  }catch(e){dici("Non riesco a cercare le fermate, riprova tra poco.",dopo)}
+ },()=>dici("Non posso leggere la tua posizione. Consenti l'accesso alla posizione.",dopo),{enableHighAccuracy:true,timeout:15000});
+}
+
+async function foto(cosa,dopo){
  $("answer").textContent="Cerco la foto…";
  try{
-  const r=await fetch("https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=pageimages&pithumbsize=600&gsrsearch="+encodeURIComponent(x[1]));
+  const r=await fetch("https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=pageimages&pithumbsize=600&gsrsearch="+encodeURIComponent(cosa));
   const p=Object.values((await r.json()).query.pages)[0];
   const img=new Image();
   img.id="foto";img.src=p.thumbnail.source;img.alt=p.title;
   img.style.cssText="max-width:100%;max-height:35vh;align-self:center;border-radius:14px";
   $("chat").appendChild(img);
-  $("answer").textContent=p.title;
-  speak("Ecco "+p.title);
- }catch(e){
-  $("answer").textContent="Non ho trovato una foto.";
-  speak("Non ho trovato una foto.");
+  dici(p.title,dopo);
+ }catch(e){dici("Non ho trovato una foto.",dopo)}
+}
+
+const chiedi=ask;
+ask=function(m,v){
+ if(busy)return;
+ $("foto")?.remove();
+ const dopo=v?listen:null;
+ const locale=()=>{stop();$("you").textContent=m};
+ let x;
+ if(/timer|conto alla rovescia/i.test(m)){
+  locale();
+  if(/annulla|ferma|cancella|togli|stop/i.test(m)){spegni();return dici("Timer annullato.",dopo)}
+  const sec=secondi(m);
+  if(!sec||sec>86400)return dici("Di quanto? Per esempio: timer di 5 minuti.",dopo);
+  avvia(sec);
+  return dici("Timer avviato.",dopo);
  }
-};
-</script>
- <script>
-const primaMappe=ask;
-ask=async function(m,v){
- const x=m.match(/(?:portami|come arrivo|indicazioni(?: stradali)?)\s+(?:all['’]|(?:a|ad|al|allo|alla|ai|agli|alle|in|per)\s+)?(.+?)[.?!]*$/i);
- if(!x)return primaMappe(m,v);
- $("you").textContent=m;
- $("answer").textContent="Apro le mappe per "+x[1];
- location.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(x[1]);
+ if(/che or[ae] (è|sono)|che giorno è/i.test(m)){
+  locale();
+  return dici("Sono le "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})+" di "+new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})+".",dopo);
+ }
+ if(/fermata (più )?vicina|fermata (dell['’]autobus|del bus)/i.test(m)){locale();return fermata(dopo)}
+ if(x=m.match(/(?:portami|come arrivo|indicazioni(?: stradali)?)\s+(?:all['’]|(?:a|ad|al|allo|alla|ai|agli|alle|in|per)\s+)?(.+?)[.?!]*$/i)){
+  locale();$("answer").textContent="Apro le mappe per "+x[1];
+  location.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(x[1]);
+  return;
+ }
+ if(x=m.match(/(?:mostrami|mostra|fammi vedere)\s+(?:(?:una |la )?(?:foto|immagine) (?:di |del |della |dell['’]|dello |dei |delle |degli ))?(.+?)[.?!]*$/i)){locale();return foto(x[1],dopo)}
+ return chiedi(m,v);
 };
 </script>
 </body>
